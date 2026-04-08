@@ -1,0 +1,21 @@
+{
+  "name": "rov-stereo-control-panel",
+  "displayName": "ROV Stereo Control Panel",
+  "description": "Foxglove extension for ROV stereo scanning system control",
+  "publisher": "rov-stereo",
+  "homepage": "",
+  "version": "0.1.0",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "keywords": ["foxglove-extension"],
+  "scripts": {
+    "build": "foxglove-extension build",
+    "package": "foxglove-extension package",
+    "prepackage": "foxglove-extension build --mode production"
+  },
+  "devDependencies": {
+    "@foxglove/extension": "^2",
+    "@foxglove/extension-cli": "^0.3",
+    "typescript": "^5"
+  }
+}

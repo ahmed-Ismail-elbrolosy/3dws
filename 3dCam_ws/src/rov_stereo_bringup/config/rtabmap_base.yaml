@@ -1,0 +1,29 @@
+# Shared RTAB-Map parameters — use /** wildcard to match any node name
+/**:
+  ros__parameters:
+    subscribe_stereo: true
+    subscribe_depth: false
+    subscribe_rgb: false
+    frame_id: "rov_base_link"
+    odom_frame_id: "odom"
+    approx_sync: true
+    sync_queue_size: 10
+    qos_image: 0       # 0 = system default, 1 = reliable, 2 = best effort
+
+    # Visual features
+    Vis/FeatureType: "8"          # ORB (no xfeatures2d needed)
+    Vis/MinInliers: "15"
+    Vis/MaxFeatures: "1000"
+
+    # Update thresholds
+    RGBD/AngularUpdate: "0.1"
+    RGBD/LinearUpdate: "0.1"
+
+    # Memory management
+    Mem/IncrementalMemory: "true"
+    Mem/STMSize: "30"
+    Mem/RehearsalSimilarity: "0.6"
+
+    # Optimization
+    Optimizer/Strategy: "2"       # GTSAM
+    Optimizer/Iterations: "20"

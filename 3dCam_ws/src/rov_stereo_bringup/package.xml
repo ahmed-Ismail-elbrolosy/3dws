@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rov_stereo_bringup</name>
+  <version>0.1.0</version>
+  <description>Launch files and configs for the ROV stereo scanning system</description>
+  <maintainer email="todo@todo.com">som3a</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>rov_stereo_camera</exec_depend>
+  <exec_depend>rov_stereo_sgm_gpu</exec_depend>
+  <exec_depend>rov_stereo_imu_usb</exec_depend>
+  <exec_depend>rov_stereo_postproc</exec_depend>
+  <exec_depend>rov_stereo_description</exec_depend>
+  <exec_depend>rov_stereo_interfaces</exec_depend>
+  <exec_depend>rtabmap_launch</exec_depend>
+  <exec_depend>foxglove_bridge</exec_depend>
+  <exec_depend>imu_filter_madgwick</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

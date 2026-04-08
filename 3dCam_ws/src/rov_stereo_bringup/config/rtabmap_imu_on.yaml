@@ -1,0 +1,5 @@
+# IMU-enabled overlay
+/**:
+  ros__parameters:
+    wait_imu_to_init: true
+    Optimizer/GravitySigma: "0.1"

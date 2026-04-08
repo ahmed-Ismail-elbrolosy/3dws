@@ -1,0 +1,4 @@
+string file_path            # Path to mesh/cloud file to view
+---
+bool success
+string message

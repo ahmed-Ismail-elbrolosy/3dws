@@ -1,6 +1,7 @@
 # 3D Stereo Scanning Plan (ZED 2i + RTAB-Map, No ZED SDK)
 
 ## Goals
+
 - Build a ROS 2 repository/workspace for 3D scanning and SLAM using a **ZED 2i** in **pure stereo mode** (no ZED SDK).
 - Use **RTAB-Map** for stereo visual odometry and mapping.
 - Use **CUDA-accelerated stereo matching** (libSGM GPU) replacing CPU `stereo_image_proc`.
@@ -10,6 +11,7 @@
 - Provide a **Foxglove Studio GUI** for live visualization (stereo images, disparity, point cloud) and export controls.
 
 ## Key constraints and assumptions
+
 1. No ZED SDK usage at runtime.
 2. Stereo video is consumed from Linux camera interfaces (V4L2/UVC). The ZED 2i exposes a **single side-by-side UVC frame** that must be split into left/right images in software.
 3. IMU must be obtained from a raw USB interface (HID/libusb). **Note:** the ZED 2i's Bosch BMI088 IMU is accessed through a vendor-specific USB interface, not a standard HID/IIO class device. A feasibility spike is mandatory before committing to this path (see Phase 0). Fallback: external IMU (e.g., BNO085 over I2C/UART).
@@ -99,6 +101,7 @@ ZED 2i (UVC)                    USB/HID (or external IMU)
   - Builds to `.foxe` file loaded in Foxglove.
 
 ## Target stereo modes (ZED 2i UVC)
+
 | Mode   | Side-by-side resolution | Per-eye   | Max FPS |
 |--------|------------------------|-----------|---------|
 | HD2K   | 4416 x 1242            | 2208x1242 | 15      |
@@ -111,6 +114,7 @@ ZED 2i (UVC)                    USB/HID (or external IMU)
 At HD720, a single grayscale frame is ~0.9 MB. SGM working memory is ~18-36 MB — fits easily in 4 GB VRAM.
 
 ## Repository/workspace layout
+
 ```text
 3dCam_ws/
   src/
@@ -198,6 +202,7 @@ At HD720, a single grayscale frame is ~0.9 MB. SGM working memory is ~18-36 MB �
 ## Required topic contract (`/rov/stereo/...`)
 
 ### Camera topics
+
 | Topic | Type | QoS | Source |
 |-------|------|-----|--------|
 | `/rov/stereo/left/image_raw` | sensor_msgs/Image | Best-effort, depth 1 | rov_stereo_camera |
@@ -210,12 +215,14 @@ At HD720, a single grayscale frame is ~0.9 MB. SGM working memory is ~18-36 MB �
 | `/rov/stereo/disparity/colorized` | sensor_msgs/Image | Best-effort, depth 1 | rov_stereo_sgm_gpu |
 
 ### Compressed transport (for topside streaming)
+
 | Topic | Type | Notes |
 |-------|------|-------|
 | `/rov/stereo/left/image_raw/compressed` | sensor_msgs/CompressedImage | via image_transport |
 | `/rov/stereo/right/image_raw/compressed` | sensor_msgs/CompressedImage | via image_transport |
 
 ### IMU topics (only when `imu_mode=on`)
+
 | Topic | Type | QoS |
 |-------|------|-----|
 | `/rov/stereo/imu/data_raw` | sensor_msgs/Imu | Best-effort, depth 5 |
@@ -223,6 +230,7 @@ At HD720, a single grayscale frame is ~0.9 MB. SGM working memory is ~18-36 MB �
 | `/rov/stereo/imu/mag` | sensor_msgs/MagneticField | Best-effort, depth 5 |
 
 ### RTAB-Map topics
+
 | Topic | Type |
 |-------|------|
 | `/rov/stereo/rtabmap/odom` | nav_msgs/Odometry |
@@ -232,11 +240,13 @@ At HD720, a single grayscale frame is ~0.9 MB. SGM working memory is ~18-36 MB �
 | `/rov/stereo/rtabmap/map_path` | nav_msgs/Path |
 
 ### System status topic
+
 | Topic | Type | QoS |
 |-------|------|-----|
 | `/rov/stereo/status` | rov_stereo_interfaces/SystemStatus | Reliable, depth 1 |
 
 ### Post-processing services
+
 | Service | Type | Description |
 |---------|------|-------------|
 | `/rov/stereo/postproc/export_cloud` | rov_stereo_interfaces/ExportCloud | Save filtered cloud to PLY/PCD |
@@ -256,10 +266,12 @@ ros2 launch rov_stereo_bringup full_stack.launch.py imu_mode:=on
 ```
 
 When `imu_mode=on`:
+
 - `imu.launch.py` is included (starts IMU driver + Madgwick filter).
 - `slam_rtabmap.launch.py` loads `rtabmap_imu_on.yaml` overlay (`wait_imu_to_init: true`, `Optimizer/GravitySigma: 0.1`).
 
 When `imu_mode=off`:
+
 - IMU nodes are NOT launched.
 - `slam_rtabmap.launch.py` loads `rtabmap_imu_off.yaml` overlay (`wait_imu_to_init: false`, `Optimizer/GravitySigma: 0.0`).
 
@@ -296,6 +308,7 @@ Layout file: `src/rov_stereo_bringup/config/foxglove/default_layout.json` (impor
 ## Three.js web mesh viewer
 
 The `web_viewer_node` serves a lightweight three.js-based page on `localhost:8080`:
+
 - Loads exported mesh (OBJ/PLY) or point cloud via HTTP.
 - three.js from CDN + OBJLoader/PLYLoader.
 - Orbit controls, zoom, pan for inspection.
@@ -305,6 +318,7 @@ The `web_viewer_node` serves a lightweight three.js-based page on `localhost:808
 ## CUDA acceleration strategy
 
 ### Why not Isaac ROS
+
 NVIDIA Isaac ROS `isaac_ros_stereo_image_proc` requires compute capability >= 7.2 (Volta+). The Quadro M1200 is compute 5.0 (Maxwell). **Not compatible.**
 
 ### Approach: libSGM + OpenCV CUDA
@@ -312,6 +326,7 @@ NVIDIA Isaac ROS `isaac_ros_stereo_image_proc` requires compute capability >= 7.
 **Build from source (two dependencies):**
 
 1. **OpenCV with CUDA** — needed for GPU rectification (`cv::cuda::remap`):
+
    ```bash
    cmake -DWITH_CUDA=ON \
          -DCUDA_ARCH_BIN=5.0 \
@@ -322,11 +337,13 @@ NVIDIA Isaac ROS `isaac_ros_stereo_image_proc` requires compute capability >= 7.
    ```
 
 2. **libSGM** (github.com/fixstars/libSGM) — CUDA Semi-Global Matching:
+
    ```bash
    cmake -DCMAKE_CUDA_ARCHITECTURES=50 -DBUILD_SHARED_LIBS=ON ..
    ```
 
 ### Pipeline
+
 ```
 raw left/right → GPU cv::cuda::remap (rectify) → GPU libSGM (disparity) → colorize → publish
 ```
@@ -334,9 +351,11 @@ raw left/right → GPU cv::cuda::remap (rectify) → GPU libSGM (disparity) → 
 This replaces the CPU `stereo_image_proc` entirely. Expected benefit: 3-5x faster disparity computation at HD720.
 
 ### Optional: rebuild RTAB-Map with CUDA OpenCV
+
 After OpenCV+CUDA is installed in `/usr/local`, rebuild `rtabmap` from source with `-DWITH_CUDA=ON -DOpenCV_DIR=/usr/local/lib/cmake/opencv4`. This enables GPU-accelerated feature detection (SURF/ORB/GFTT). Marginal gain on 4 GB Maxwell — profile before committing.
 
 ## TF/frame conventions
+
 ```
 rov_base_link
   +-- rov_stereo_link           (camera body center)
@@ -357,10 +376,12 @@ rov_base_link
 
 1. Connect ZED 2i, enumerate with `v4l2-ctl --list-devices` and `lsusb -v`.
 2. Verify side-by-side stereo frame capture at target resolution:
+
    ```bash
    v4l2-ctl -d /dev/videoX --list-formats-ext
    ffplay /dev/videoX   # visual check
    ```
+
 3. **IMU USB investigation** (high risk):
    - Run `lsusb -v` to find ZED 2i USB interfaces (vendor 0x2b03).
    - Check for HID interface exposing IMU data.
@@ -371,6 +392,7 @@ rov_base_link
 5. Benchmark raw capture latency and CPU usage at target resolution.
 
 **Exit criteria:**
+
 - Camera stream confirmed at HD720 side-by-side.
 - IMU path confirmed OR fallback IMU selected and wired.
 - CUDA toolkit functional on Quadro M1200.
@@ -393,6 +415,7 @@ rov_base_link
 **Exit criteria:** stable `/rov/stereo/left|right/image_raw` at 30 FPS, `ros2 topic hz` confirms rate.
 
 ### Phase 2 — Calibration and rectification
+
 1. Print calibration target (ChArUco board recommended for robustness).
 2. Capture calibration dataset (50+ stereo pairs at varying poses).
 3. Compute intrinsics + stereo extrinsics using OpenCV's `stereoCalibrate`.
@@ -421,6 +444,7 @@ rov_base_link
 ### Phase 4 — USB IMU driver (or external IMU fallback)
 
 **Path A: ZED 2i native IMU**
+
 1. Implement low-level USB reader using `libusb` or `hidapi`.
 2. Reverse-engineer packet format (accel XYZ, gyro XYZ, timestamp).
 3. Parse with correct scaling (BMI088: accel +/-24g, gyro +/-2000 dps).
@@ -428,6 +452,7 @@ rov_base_link
 5. Validate: gravity vector at rest should read ~9.81 m/s^2 on one axis.
 
 **Path B: External IMU fallback (BNO085 or similar)**
+
 1. Wire IMU to companion computer via I2C/UART.
 2. Use existing ROS 2 driver or write thin wrapper.
 3. Remap to `/rov/stereo/imu/data_raw`.
@@ -439,6 +464,7 @@ rov_base_link
 **Exit criteria:** stable gravity axis at rest, < 1% packet loss, consistent sample rate.
 
 ### Phase 5 — Time synchronization and TF integrity
+
 1. Define timestamp policy:
    - Camera: stamped at capture time using system monotonic clock.
    - IMU: stamped at arrival time with configurable offset correction.
@@ -453,6 +479,7 @@ rov_base_link
 **Exit criteria:** coherent synchronized data flow, no TF errors in 5-minute recording.
 
 ### Phase 6 — RTAB-Map integration with IMU modes
+
 1. Configure `rtabmap_ros` for stereo odometry mode:
    - Input: GPU-rectified left/right + camera_info from `rov_stereo_sgm_gpu`.
    - Two config profiles for IMU on/off.
@@ -470,6 +497,7 @@ rov_base_link
 **Exit criteria:** continuous odometry and growing 3D map in both IMU modes, loop closures detected.
 
 ### Phase 7 — Post-processing, mesh export, and web viewer
+
 1. Create `rov_stereo_postproc` package.
 2. Implement `cloud_filter_node` (C++): statistical outlier removal + voxel downsampling.
 3. Implement `mesh_export_node` (Python): Poisson surface reconstruction, `ExportMesh` + `ExportCloud` services.
@@ -481,6 +509,7 @@ rov_base_link
 **Exit criteria:** clean exportable 3D model, mesh viewable in browser.
 
 ### Phase 8 — Foxglove extension and GUI
+
 1. Install Node.js, scaffold extension with `create-foxglove-extension`.
 2. Implement `ControlPanel.tsx`:
    - "Export Cloud" button → calls `ExportCloud` service.
@@ -496,6 +525,7 @@ rov_base_link
 **Exit criteria:** Foxglove shows all 4 zones with live data, buttons trigger services successfully.
 
 ### Phase 9 — Bringup, Docker, testing, and documentation
+
 1. Finalize all launch files, verify `full_stack.launch.py` brings up everything.
 2. Docker setup:
    - `Dockerfile.jazzy` with multi-stage OpenCV+CUDA build.
@@ -530,11 +560,13 @@ rov_base_link
 | Underwater (if applicable) | Full pipeline in target environment | Odometry tracks, cloud is geometrically plausible |
 
 Each validation run should produce:
+
 - Rosbag recording
 - Parameter snapshot (`ros2 param dump`)
 - Metrics log (FPS, CPU, GPU memory, dropped frames, map point count)
 
 ## Underwater / ROV-specific considerations
+
 1. **Viewport refraction**: If the camera looks through a flat port or dome, intrinsics change underwater. Re-calibrate through the port, or model refraction explicitly.
 2. **Artificial lighting**: Uneven lighting causes exposure variation. Use auto-exposure or fixed exposure with manual gain tuning.
 3. **Color attenuation**: Red channel drops off rapidly underwater. Consider white-balancing or histogram equalization before feeding RTAB-Map.
@@ -559,6 +591,7 @@ Each validation run should produce:
 ## Dependencies and prerequisites
 
 ### System packages
+
 - `ros-jazzy-desktop` (or `ros-jazzy-ros-base` + individual packages)
 - `ros-jazzy-rtabmap-ros`
 - `ros-jazzy-stereo-image-proc` (used as fallback if CUDA build fails)
@@ -572,21 +605,25 @@ Each validation run should produce:
 - CUDA toolkit (matching GPU compute 5.0)
 
 ### Built from source
+
 - **OpenCV with CUDA** — installed to `/usr/local` (see CUDA acceleration section)
 - **libSGM** — CUDA SGM library (github.com/fixstars/libSGM)
 - **rtabmap** (optional) — rebuild with CUDA OpenCV for GPU feature detection
 
 ### Python packages (for tools/scripts)
+
 - `opencv-python`
 - `numpy`
 - `open3d` (for mesh reconstruction)
 - `trimesh` (lightweight mesh I/O alternative)
 
 ### Node.js (for Foxglove extension)
+
 - Node.js >= 16
 - `@foxglove/create-foxglove-extension`
 
 ## Concrete deliverables checklist
+
 - [ ] Phase 0 hardware report (`docs/hardware_interface_report.md`)
 - [ ] `rov_stereo_interfaces` package with all custom msgs/srvs
 - [ ] ROS 2 packages scaffolded and buildable (`colcon build` passes)
@@ -623,6 +660,7 @@ Each validation run should produce:
 **Total estimated effort: 21-31 working days** (solo developer).
 
 ## Future enhancements (when better GPU is available)
+
 - **Gaussian Splatting**: Export RTAB-Map keyframes + poses + point cloud in nerfstudio format. Train with `gsplat`/`nerfstudio` on a workstation with compute >= 7.0 and >= 8 GB VRAM. View with ROSplat (ROS 2 native GS visualizer).
 - **Isaac ROS stereo**: Replace libSGM with `isaac_ros_stereo_image_proc` for even faster SGM (requires compute >= 7.2).
 - **Real-time Gaussian SLAM**: MonoGS (CVPR 2024) or SplaTAM for real-time GS-based SLAM.

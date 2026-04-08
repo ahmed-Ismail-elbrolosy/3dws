@@ -1,8 +1,8 @@
 3d_ws/rtab/StereoCamTest
 3d_ws/rtab/StereoCamTest.rar
-3d_ws/log
-3d_ws/build
-3d_ws/install
+**/log
+**/build
+**/install
 3d_ws/rtab/waternet
 **/venv/
 **/.venv/

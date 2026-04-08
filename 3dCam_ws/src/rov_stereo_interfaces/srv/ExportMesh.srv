@@ -1,0 +1,9 @@
+string output_path          # Empty = use default path
+string format               # "obj", "ply", "stl"
+float32 voxel_size          # Downsampling before meshing, 0.0 = auto
+---
+bool success
+string message
+string file_path
+int32 num_vertices
+int32 num_faces

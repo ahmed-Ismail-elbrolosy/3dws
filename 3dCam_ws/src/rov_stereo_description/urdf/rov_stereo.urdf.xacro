@@ -1,0 +1,54 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rov_stereo">
+
+  <!-- Base link -->
+  <link name="rov_base_link">
+    <visual>
+      <geometry><box size="0.1 0.1 0.05"/></geometry>
+      <material name="grey"><color rgba="0.5 0.5 0.5 1.0"/></material>
+    </visual>
+  </link>
+
+  <!-- Stereo camera body center -->
+  <link name="rov_stereo_link">
+    <visual>
+      <geometry><box size="0.175 0.030 0.033"/></geometry>
+      <material name="dark_grey"><color rgba="0.2 0.2 0.2 1.0"/></material>
+    </visual>
+  </link>
+
+  <joint name="base_to_stereo" type="fixed">
+    <parent link="rov_base_link"/>
+    <child link="rov_stereo_link"/>
+    <!-- Camera mounted at front of base, facing forward -->
+    <origin xyz="0.05 0.0 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Left optical frame (REP-103: z-forward, x-right, y-down) -->
+  <link name="rov_left_optical_frame"/>
+  <joint name="stereo_to_left_optical" type="fixed">
+    <parent link="rov_stereo_link"/>
+    <child link="rov_left_optical_frame"/>
+    <!-- ZED 2i baseline: 120mm, left is at -60mm Y from center -->
+    <!-- Rotate from body frame to optical frame convention -->
+    <origin xyz="0 0.06 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+
+  <!-- Right optical frame -->
+  <link name="rov_right_optical_frame"/>
+  <joint name="stereo_to_right_optical" type="fixed">
+    <parent link="rov_stereo_link"/>
+    <child link="rov_right_optical_frame"/>
+    <origin xyz="0 -0.06 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+
+  <!-- IMU link -->
+  <link name="rov_imu_link"/>
+  <joint name="base_to_imu" type="fixed">
+    <parent link="rov_base_link"/>
+    <child link="rov_imu_link"/>
+    <!-- IMU is inside the ZED 2i body, approximately at camera center -->
+    <origin xyz="0.05 0.0 0.0" rpy="0 0 0"/>
+  </joint>
+
+</robot>
