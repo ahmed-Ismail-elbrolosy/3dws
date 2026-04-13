@@ -3,6 +3,7 @@
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from rov_stereo_interfaces.msg import SystemStatus
 from sensor_msgs.msg import PointCloud2
 from nav_msgs.msg import Odometry
@@ -26,13 +27,18 @@ class SystemStatusNode(Node):
         self.fps_counter = 0
         self.current_fps = 0.0
 
+        # Best-effort QoS to match publishers
+        sensor_qos = QoSProfile(
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+            history=HistoryPolicy.KEEP_LAST, depth=1)
+
         # Subscribe to key topics to monitor state
         self.create_subscription(
             PointCloud2, '/rov/stereo/rtabmap/cloud_map',
             self.cloud_callback, 10)
         self.create_subscription(
             Odometry, '/rov/stereo/rtabmap/odom',
-            self.odom_callback, 10)
+            self.odom_callback, sensor_qos)
 
         # Publish status at 1 Hz
         self.create_timer(1.0, self.publish_status)

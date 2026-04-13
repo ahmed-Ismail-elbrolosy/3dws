@@ -79,6 +79,16 @@ function initControlPanel(context: any): void {
     };
     btnDiv.appendChild(btn);
   }
+
+  // Direct "Open Web Viewer" button — opens three.js viewer in browser tab
+  const webBtn = document.createElement("button");
+  webBtn.textContent = "Open Web Viewer";
+  webBtn.style.cssText = btnStyle + "background: #ce93d8; color: #000;";
+  webBtn.onmouseenter = () => { webBtn.style.opacity = "0.8"; };
+  webBtn.onmouseleave = () => { webBtn.style.opacity = "1"; };
+  webBtn.onclick = () => { window.open("http://localhost:8080", "_blank"); };
+  btnDiv.appendChild(webBtn);
+
   container.appendChild(btnDiv);
 
   // Subscribe to status topic

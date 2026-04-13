@@ -1,0 +1,82 @@
+{
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": { "speed": 1 },
+  "layout": {
+    "direction": "column",
+    "first": {
+      "direction": "row",
+      "first": {
+        "direction": "row",
+        "first": "Image!left_raw",
+        "second": "Image!right_raw",
+        "splitPercentage": 50
+      },
+      "second": {
+        "direction": "row",
+        "first": "Image!disparity",
+        "second": "Image!depth",
+        "splitPercentage": 50
+      },
+      "splitPercentage": 50
+    },
+    "second": {
+      "direction": "row",
+      "first": "3D!pointcloud",
+      "second": "RawMessages!status",
+      "splitPercentage": 75
+    },
+    "splitPercentage": 40
+  },
+  "configById": {
+    "Image!left_raw": {
+      "cameraState": {},
+      "followTf": "",
+      "scene": {},
+      "imageMode": {
+        "imageTopic": "/rov/stereo/left/image_raw/compressed",
+        "calibrationTopic": "/rov/stereo/left/camera_info"
+      }
+    },
+    "Image!right_raw": {
+      "imageMode": {
+        "imageTopic": "/rov/stereo/right/image_raw/compressed",
+        "calibrationTopic": "/rov/stereo/right/camera_info"
+      }
+    },
+    "Image!disparity": {
+      "imageMode": {
+        "imageTopic": "/rov/stereo/disparity/colorized",
+        "calibrationTopic": ""
+      }
+    },
+    "Image!depth": {
+      "imageMode": {
+        "imageTopic": "/rov/stereo/depth",
+        "calibrationTopic": ""
+      }
+    },
+    "3D!pointcloud": {
+      "cameraState": {
+        "distance": 5,
+        "perspective": true,
+        "phi": 45,
+        "thetaOffset": 0,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0]
+      },
+      "followTf": "rov_base_link",
+      "scene": {},
+      "topics": {
+        "/rov/stereo/rtabmap/cloud_map": { "visible": true, "pointSize": 2 },
+        "/tf": { "visible": true }
+      },
+      "layers": {
+        "grid": { "visible": true }
+      }
+    },
+    "RawMessages!status": {
+      "topicPath": "/rov/stereo/status"
+    }
+  }
+}

@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@foxglove/extension": "^2",
-    "@foxglove/extension-cli": "^0.3",
+    "create-foxglove-extension": "^1.3",
     "typescript": "^5"
   }
 }

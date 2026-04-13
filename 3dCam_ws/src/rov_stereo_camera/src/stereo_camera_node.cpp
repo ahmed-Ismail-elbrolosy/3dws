@@ -14,7 +14,7 @@ public:
   : Node("stereo_camera_node")
   {
     // Parameters
-    declare_parameter("device_path", "/dev/video1");
+    declare_parameter("device_path", "/dev/video0");
     declare_parameter("frame_width", 2560);   // Side-by-side HD720
     declare_parameter("frame_height", 720);
     declare_parameter("fps", 30.0);
