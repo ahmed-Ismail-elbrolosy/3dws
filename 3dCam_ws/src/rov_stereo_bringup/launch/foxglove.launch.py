@@ -1,4 +1,6 @@
-"""Launch the foxglove_bridge WebSocket server."""
+"""DEPRECATED: Foxglove is no longer part of full_stack.launch.py.
+Kept for manual use (`ros2 launch rov_stereo_bringup foxglove.launch.py`).
+Primary GUI is now RViz — see full_stack.launch.py `enable_rviz` arg."""
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration

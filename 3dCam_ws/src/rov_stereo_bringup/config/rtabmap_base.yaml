@@ -8,7 +8,10 @@
     odom_frame_id: "odom"
     approx_sync: true
     sync_queue_size: 10
-    qos_image: 0       # 0 = system default, 1 = reliable, 2 = best effort
+    qos_image: 2       # best-effort to match sgm_gpu publisher
+    qos_camera_info: 2
+    qos_odom: 2
+    qos: 2             # stereo_odometry uses 'qos' for images
 
     # Visual features
     Vis/FeatureType: "8"          # ORB (no xfeatures2d needed)

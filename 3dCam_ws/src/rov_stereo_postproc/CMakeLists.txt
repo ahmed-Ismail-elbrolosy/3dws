@@ -26,6 +26,8 @@ install(PROGRAMS
   scripts/mesh_export_node.py
   scripts/web_viewer_node.py
   scripts/system_status_node.py
+  scripts/lingbot_depth_node.py
+  scripts/sgbm_depth_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

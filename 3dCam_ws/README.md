@@ -2,7 +2,12 @@
 
 ROS 2 Jazzy workspace for 3D scanning and SLAM with a **ZED 2i** stereo camera
 (no ZED SDK) + **RTAB-Map** + CUDA-accelerated SGM disparity. Topics live under
-`/rov/stereo/...`. Foxglove Studio is the sole GUI.
+`/rov/stereo/...`. **RViz2** is the primary GUI (Foxglove kept as optional).
+
+Camera capture uses a **native GStreamer appsink** pipeline
+(`v4l2src → YUY2 → videoconvert → BGR → appsink`) — the buffer is split
+in-place into left/right halves and published via `image_transport`, bypassing
+OpenCV's VideoCapture for lower latency.
 
 See `PLAN.md` for the full design and `docs/hardware_interface_report.md` for
 the Phase 0 hardware verification.
@@ -20,6 +25,13 @@ the Phase 0 hardware verification.
 All `ros-jazzy-*` deps (rtabmap-ros, foxglove-bridge, stereo-image-proc,
 imu-filter-madgwick, image-transport-plugins, camera_info_manager) must be
 installed from apt.
+
+GStreamer dev packages are required to build `rov_stereo_camera`:
+
+```bash
+sudo apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+```
 
 ## First-time setup
 
@@ -75,7 +87,7 @@ cp *.foxe ~/.foxglove-studio/extensions/
 
 ## Running
 
-### Full stack (camera + SGM + IMU + RTAB-Map + postproc + Foxglove)
+### Full stack (camera + SGM + IMU + RTAB-Map + postproc + RViz)
 
 ```bash
 ros2 launch rov_stereo_bringup full_stack.launch.py
@@ -92,20 +104,27 @@ Toggles:
 
 ```bash
 ros2 launch rov_stereo_bringup full_stack.launch.py \
-    enable_slam:=false enable_foxglove:=false \
+    enable_slam:=false enable_rviz:=false \
     device_path:=/dev/video2
+```
+
+Foxglove remains available as an optional standalone launch:
+
+```bash
+ros2 launch rov_stereo_bringup foxglove.launch.py
 ```
 
 ### Individual launch files
 
 | File | Purpose |
 |------|---------|
-| `stereo_camera.launch.py` | V4L2 capture + frame split |
+| `stereo_camera.launch.py` | GStreamer V4L2 capture + frame split |
 | `sgm_gpu.launch.py` | CUDA rectify + SGM disparity |
 | `imu.launch.py` | IMU driver + Madgwick filter |
 | `slam_rtabmap.launch.py` | Stereo odometry + SLAM |
 | `postproc.launch.py` | Cloud filter, mesh export, web viewer, status |
-| `foxglove.launch.py` | foxglove_bridge WebSocket server |
+| `foxglove.launch.py` | (optional) foxglove_bridge WebSocket server |
+| `rviz.launch.py` | standalone rviz2 with stereo_pipeline config |
 
 ## Calibration
 
@@ -132,14 +151,26 @@ effective intrinsics).
 | `ros2 run rov_stereo_tools validate_tf.py` | Verify the TF tree is complete (returns 0 / 1) |
 | `ros2 run rov_stereo_tools export_cloud.py --path /tmp/scan.ply` | Trigger mesh-export service |
 
-## Foxglove usage
+## RViz usage
 
-1. Install Foxglove Studio (`snap install foxglove-studio` or deb).
-2. Connect to `ws://<host>:8765` (started by `foxglove.launch.py`).
-3. Import layout from
-   `src/rov_stereo_bringup/config/foxglove/default_layout.json`.
-4. The custom `rov-stereo-control-panel` extension adds Export Cloud /
-   Export Mesh / Open Viewer buttons + live status display.
+`full_stack.launch.py` starts `rviz2` by default with
+`config/rviz/stereo_pipeline.rviz` loaded. Displays included:
+
+- TF tree (all `rov_*` frames) and RobotModel
+- `/rov/stereo/left/image_rect`, `/right/image_rect`
+- `/rov/stereo/disparity/colorized`, `/rov/stereo/depth`
+- `/rov/stereo/rtabmap/cloud_map` PointCloud2
+
+Disable with `enable_rviz:=false` or launch standalone via
+`rviz.launch.py`.
+
+## Foxglove (optional)
+
+Still available as a standalone launch (`foxglove.launch.py`). Connect to
+`ws://<host>:8765`. Layout in
+`src/rov_stereo_bringup/config/foxglove/default_layout.json`; the custom
+`rov-stereo-control-panel` extension adds Export Cloud / Export Mesh /
+Open Viewer buttons + live status display.
 
 ## Topic contract (abridged)
 

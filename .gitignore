@@ -14,3 +14,6 @@ roscon25_es_stonefish_workshop/
 rov_sim_ws.zip
 rov_sim_ws/
 stonefish_ros2/
+3d_ws/rtab/stereo_calibrate_charuco
+3d_ws/rtab/stereo_calibrate_charuco.cpp
+Underwater-Processing/

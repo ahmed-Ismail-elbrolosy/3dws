@@ -8,24 +8,24 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
-find_package(cv_bridge REQUIRED)
 find_package(image_transport REQUIRED)
 find_package(camera_info_manager REQUIRED)
-find_package(OpenCV REQUIRED)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GST REQUIRED IMPORTED_TARGET
+  gstreamer-1.0
+  gstreamer-app-1.0
+  gstreamer-video-1.0
+)
 
 add_executable(stereo_camera_node src/stereo_camera_node.cpp)
 ament_target_dependencies(stereo_camera_node
   rclcpp
   sensor_msgs
-  cv_bridge
   image_transport
   camera_info_manager
 )
-target_link_libraries(stereo_camera_node ${OpenCV_LIBS})
-target_include_directories(stereo_camera_node PRIVATE
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  ${OpenCV_INCLUDE_DIRS}
-)
+target_link_libraries(stereo_camera_node PkgConfig::GST)
 
 install(TARGETS stereo_camera_node
   DESTINATION lib/${PROJECT_NAME}

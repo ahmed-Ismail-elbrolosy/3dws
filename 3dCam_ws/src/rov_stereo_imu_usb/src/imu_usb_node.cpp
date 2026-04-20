@@ -24,7 +24,7 @@ public:
     double rate = get_parameter("publish_rate").as_double();
     simulate_ = get_parameter("simulate").as_bool();
 
-    auto qos = rclcpp::SensorDataQoS();
+    auto qos = rclcpp::QoS(rclcpp::KeepLast(10)).reliable();
     imu_pub_ = create_publisher<sensor_msgs::msg::Imu>("/rov/stereo/imu/data_raw", qos);
     mag_pub_ = create_publisher<sensor_msgs::msg::MagneticField>("/rov/stereo/imu/mag", qos);
 

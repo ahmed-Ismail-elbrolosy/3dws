@@ -10,10 +10,9 @@ from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
     bringup_dir = get_package_share_directory('rov_stereo_bringup')
-    default_params = os.path.join(bringup_dir, 'config', 'imu_params.yaml')
+    params_yaml = os.path.join(bringup_dir, 'config', 'imu_params.yaml')
 
     imu_mode = LaunchConfiguration('imu_mode')
-    params_file = LaunchConfiguration('params_file')
 
     madgwick_remaps = [
         ('imu/data_raw', '/rov/stereo/imu/data_raw'),
@@ -23,7 +22,6 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('imu_mode', default_value='zed_imu',
                               description='zed_imu | simulate | disabled'),
-        DeclareLaunchArgument('params_file', default_value=default_params),
 
         # Real ZED IMU (vendor USB)
         GroupAction(
@@ -33,14 +31,14 @@ def generate_launch_description():
                     package='rov_stereo_imu_usb',
                     executable='imu_usb_node',
                     name='imu_usb',
-                    parameters=[params_file, {'simulate': False}],
+                    parameters=[params_yaml, {'simulate': False}],
                     output='screen',
                 ),
                 Node(
                     package='imu_filter_madgwick',
                     executable='imu_filter_madgwick_node',
                     name='imu_filter',
-                    parameters=[params_file],
+                    parameters=[params_yaml],
                     remappings=madgwick_remaps,
                     output='screen',
                 ),
@@ -55,14 +53,14 @@ def generate_launch_description():
                     package='rov_stereo_imu_usb',
                     executable='imu_usb_node',
                     name='imu_usb',
-                    parameters=[params_file, {'simulate': True}],
+                    parameters=[params_yaml, {'simulate': True}],
                     output='screen',
                 ),
                 Node(
                     package='imu_filter_madgwick',
                     executable='imu_filter_madgwick_node',
                     name='imu_filter',
-                    parameters=[params_file],
+                    parameters=[params_yaml],
                     remappings=madgwick_remaps,
                     output='screen',
                 ),

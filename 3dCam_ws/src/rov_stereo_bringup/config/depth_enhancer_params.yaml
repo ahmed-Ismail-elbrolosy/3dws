@@ -1,0 +1,21 @@
+lingbot_depth:
+  ros__parameters:
+    input_topic: /rov/stereo/depth
+    output_topic: /rov/stereo/depth_enhanced
+    output_color_topic: /rov/stereo/depth_enhanced/colorized
+
+    min_depth_m: 0.2
+    max_depth_m: 12.0
+
+    hole_fill_kernel: 5
+    hole_fill_min_neighbors: 6
+    hole_fill_iterations: 2
+
+    bilateral_d: 5
+    bilateral_sigma_color_m: 0.12
+    bilateral_sigma_space_px: 5.0
+
+    temporal_alpha: 0.65
+
+    publish_colorized: true
+    color_map: turbo

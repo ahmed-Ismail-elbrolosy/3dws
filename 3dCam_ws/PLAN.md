@@ -279,7 +279,7 @@ The Foxglove control panel displays current IMU mode as a read-only indicator. S
 
 ## Foxglove Studio visualization
 
-Foxglove Studio is the sole GUI. No custom Qt/RViz application needed. Connection via `foxglove_bridge` over WebSocket (`ws://0.0.0.0:8765`).
+**RViz2** is the primary GUI (launched by default via `full_stack.launch.py`). Foxglove Studio is optional — start it separately with `foxglove.launch.py` and connect via WebSocket (`ws://0.0.0.0:8765`).
 
 ### Layout (4 zones)
 

@@ -14,7 +14,11 @@ description: Complete onboarding guide for the ROV 3D stereo scanning workspace.
 # ROV Stereo Vision — Junior Developer Guide
 
 > [!INFO] Start here
-> This guide explains the **entire system** from hardware to Foxglove Studio. Read it top-to-bottom once, then use it as a reference. You do not need prior ROS 2 experience — concepts are explained when first introduced.
+> This guide explains the **entire system** from hardware to RViz. Read it top-to-bottom once, then use it as a reference. You do not need prior ROS 2 experience — concepts are explained when first introduced.
+
+> [!INFO] Recent architecture changes (Apr 2026)
+> - Camera capture now uses a **native GStreamer appsink** pipeline (not `cv::VideoCapture`). Lower latency, zero-copy buffer split.
+> - **RViz2** is now the primary GUI. Foxglove kept as optional (`foxglove.launch.py`).
 >
 > Related files: [[README]] · [[PLAN]] · [[docs/hardware_interface_report]]
 
@@ -32,7 +36,7 @@ description: Complete onboarding guide for the ROV 3D stereo scanning workspace.
 8. [[#TF Frame Tree]]
 9. [[#Launch System]]
 10. [[#Configuration Files]]
-11. [[#Foxglove Studio Setup]]
+11. [[#RViz Setup (primary GUI)]]
 12. [[#How-To Workflows]]
 13. [[#Debugging Guide]]
 14. [[#Glossary]]
@@ -99,7 +103,7 @@ flowchart LR
 2. The GPU node rectifies them (removes lens distortion, aligns rows) and computes a ==disparity map== — a grayscale image where brighter pixels are closer.
 3. RTAB-Map uses the rectified stereo pair to track camera motion (==odometry==) and build a global ==point cloud== map.
 4. Post-processing cleans the point cloud (removes noise, downsamples) and can export it as a 3D mesh file.
-5. Everything is visible live in ==Foxglove Studio== via a WebSocket bridge.
+5. Everything is visible live in ==RViz2== (primary GUI). Foxglove is optional via `foxglove.launch.py`.
 
 ---
 
@@ -277,7 +281,12 @@ Use this as a lookup table when debugging or extending the system.
 
 **Package:** `rov_stereo_camera` · **Source:** `src/rov_stereo_camera/src/stereo_camera_node.cpp`
 
-Opens `/dev/video0`, reads 2560×720 YUYV frames from the ZED 2i, horizontally splits each frame into a 1280×720 left image and a 1280×720 right image, and publishes them with synchronized timestamps. Also loads and publishes camera calibration (`CameraInfo`).
+Opens `/dev/video0` via a native **GStreamer appsink** pipeline (`v4l2src → YUY2 → videoconvert → BGR → appsink`), reads 2560×720 frames from the ZED 2i, horizontally splits each frame into a 1280×720 left image and a 1280×720 right image in the `new-sample` callback, and publishes them with synchronized timestamps. Also loads and publishes camera calibration (`CameraInfo`).
+
+> [!NOTE] Why GStreamer instead of `cv::VideoCapture`?
+> `cv::VideoCapture` added frame-copy latency and a polling timer. GStreamer's appsink delivers buffers push-style, uses mmap DMA, and lets us drop late frames cleanly (`drop=true max-buffers=2`). The result: lower and more stable latency from photon to ROS topic.
+>
+> Override the pipeline with the `pipeline_override` parameter for experiments (e.g. `nvv4l2camerasrc` on Jetson).
 
 > [!NOTE]- Parameters
 > | Parameter | Default | Effect |
@@ -285,7 +294,8 @@ Opens `/dev/video0`, reads 2560×720 YUYV frames from the ZED 2i, horizontally s
 > | `device_path` | `/dev/video0` | Which camera device to open |
 > | `frame_width` | `2560` | Side-by-side input width |
 > | `frame_height` | `720` | Input height |
-> | `fps` | `30.0` | Target capture rate |
+> | `fps` | `30` | Target capture framerate (GStreamer `framerate=fps/1`) |
+> | `pipeline_override` | `""` | Optional full GStreamer pipeline string; empty = built-in v4l2src+videoconvert pipeline |
 > | `frame_id_left` | `rov_left_optical_frame` | TF frame stamped on left images |
 > | `frame_id_right` | `rov_right_optical_frame` | TF frame stamped on right images |
 > | `camera_info_url_left` | `""` | Path to left calibration YAML. Empty = use `~/.ros/camera_info/left.yaml` |
@@ -687,7 +697,7 @@ sequenceDiagram
 
 | File | What it starts | Key arguments |
 |------|---------------|---------------|
-| `full_stack.launch.py` | Everything | `imu_mode`, `device_path`, `enable_slam`, `enable_foxglove` |
+| `full_stack.launch.py` | Everything | `imu_mode`, `device_path`, `enable_slam`, `enable_rviz` |
 | `stereo_camera.launch.py` | Camera node only | `params_file`, `device_path` |
 | `sgm_gpu.launch.py` | SGM disparity node only | `params_file` |
 | `imu.launch.py` | IMU driver + Madgwick | `imu_mode`, `params_file` |
@@ -702,7 +712,7 @@ sequenceDiagram
 | `imu_mode` | `zed_imu` / `simulate` / `disabled` | `zed_imu` | Controls IMU nodes and RTAB-Map IMU config |
 | `device_path` | e.g. `/dev/video0` | `/dev/video0` | Camera device |
 | `enable_slam` | `true` / `false` | `true` | Whether to start RTAB-Map |
-| `enable_foxglove` | `true` / `false` | `true` | Whether to start foxglove_bridge |
+| `enable_rviz` | `true` / `false` | `true` | Whether to start rviz2 with the stereo pipeline config |
 
 **Example commands:**
 
@@ -713,9 +723,9 @@ ros2 launch rov_stereo_bringup full_stack.launch.py
 # No IMU hardware — synthetic gravity (bench test):
 ros2 launch rov_stereo_bringup full_stack.launch.py imu_mode:=simulate
 
-# Camera + SGM only — no SLAM, no Foxglove:
+# Camera + SGM only — no SLAM, no RViz:
 ros2 launch rov_stereo_bringup full_stack.launch.py \
-    enable_slam:=false enable_foxglove:=false imu_mode:=disabled
+    enable_slam:=false enable_rviz:=false imu_mode:=disabled
 
 # Non-default camera device:
 ros2 launch rov_stereo_bringup full_stack.launch.py device_path:=/dev/video2
@@ -818,79 +828,72 @@ Optimizer/GravitySigma: "0.0"   # disable gravity constraint
 
 ---
 
-## Foxglove Studio Setup
+## RViz Setup (primary GUI)
 
-==Foxglove Studio== is the visualization GUI. It connects to our system over WebSocket (port 8765) and displays all ROS 2 topics as interactive panels.
+==RViz2== is the default visualization GUI. `full_stack.launch.py` starts `rviz2` automatically when `enable_rviz:=true` (default), loading `config/rviz/stereo_pipeline.rviz`.
 
-### Step 1: Install Foxglove Studio
+### Launch
 
 ```bash
-sudo snap install foxglove-studio
-# or download .deb from https://foxglove.dev/download
+ros2 launch rov_stereo_bringup full_stack.launch.py
+# or standalone (expects topics already running):
+ros2 launch rov_stereo_bringup rviz.launch.py
 ```
 
-### Step 2: Connect to the running system
+### Display panels
 
-1. Launch the full stack: `ros2 launch rov_stereo_bringup full_stack.launch.py`
-2. Open Foxglove Studio
-3. Click **Open connection** → **Rosbridge (WebSocket)**
-4. Enter `ws://localhost:8765`
-5. Click **Open**
+| Display | Topic / source | Purpose |
+|---------|----------------|---------|
+| TF | (all TF broadcasters) | Full `rov_*` frame tree |
+| RobotModel | `/robot_description` | URDF visualization of the ROV |
+| Image (L) | `/rov/stereo/left/image_rect` | Rectified left camera |
+| Image (R) | `/rov/stereo/right/image_rect` | Rectified right camera |
+| Image (disparity) | `/rov/stereo/disparity/colorized` | JET-colored disparity |
+| Image (depth) | `/rov/stereo/depth` | Depth map |
+| PointCloud2 | `/rov/stereo/rtabmap/cloud_map` | Live SLAM point cloud |
 
-### Step 3: Import the layout
+### Toggling
 
-Our pre-configured layout is at `src/rov_stereo_bringup/config/foxglove/default_layout.json`.
-
-In Foxglove: **Layout** (top-left menu) → **Import from file** → select `default_layout.json`.
-
-### Panel layout
-
+```bash
+# Disable RViz (headless):
+ros2 launch rov_stereo_bringup full_stack.launch.py enable_rviz:=false
 ```
-┌─────────────────┬──────────────────┬──────────────────┐
-│  Left Rectified │  Right Rectified │   Disparity      │
-│  Image Panel    │  Image Panel     │   (JET color)    │
-├─────────────────┴──────────────────┴──────────────────┤
-│              3D Panel — Live Point Cloud               │
-│        (RTAB-Map cloud_map + TF + path)               │
-├───────────────────────────────────────────────────────┤
-│  ROV Stereo Control Panel (custom extension)          │
-│  State: scanning | FPS: 28.5 | Points: 145,230        │
-│  IMU: zed_imu  [Export Cloud] [Export Mesh] [Viewer]  │
-└───────────────────────────────────────────────────────┘
+
+> [!TIP] Save your layout
+> Edit `src/rov_stereo_bringup/config/rviz/stereo_pipeline.rviz` (or File → Save Config As in RViz) to persist panel changes across launches.
+
+---
+
+## Foxglove Studio (optional)
+
+Foxglove is kept as an optional GUI for remote/browser-based viewing. It is **no longer launched by `full_stack.launch.py`** — start it separately when needed.
+
+### Start the bridge
+
+```bash
+ros2 launch rov_stereo_bringup foxglove.launch.py
 ```
+
+### Connect
+
+1. Install Foxglove Studio (`snap install foxglove-studio` or `.deb` from https://foxglove.dev/download).
+2. Open connection → **Rosbridge (WebSocket)** → `ws://<host>:8765`.
+3. Import layout from `src/rov_stereo_bringup/config/foxglove/default_layout.json`.
 
 ### Custom extension: `rov-stereo-control-panel`
 
 Installed from `src/rov_stereo_foxglove/rovstereo.rov-stereo-control-panel-0.1.0.foxe`.
 
-**Status display fields:**
-
-| Field | Source | Meaning |
-|-------|--------|---------|
-| State | `/rov/stereo/status` | `idle` or `scanning` |
-| FPS | `/rov/stereo/status` | Measured from odometry rate |
-| Map Points | `/rov/stereo/status` | Total 3D points in current map |
-| IMU Mode | `/rov/stereo/status` | Active IMU configuration |
-| Last Export | `/rov/stereo/status` | File path of most recent export |
-
-**Buttons:**
-
-| Button | Service called | What happens |
-|--------|---------------|-------------|
+| Button | Service | Effect |
+|--------|---------|--------|
 | Export Cloud (PLY) | `ExportCloud` | Saves filtered cloud to `~/rov_exports/*.ply` |
-| Export Mesh (PLY) | `ExportMesh` | Runs Poisson reconstruction, saves mesh |
-| Open Mesh Viewer | `OpenViewer` | Serves mesh file, opens browser at `:8080` |
-| Open Web Viewer | (direct link) | Opens `http://localhost:8080` |
+| Export Mesh (PLY) | `ExportMesh` | Poisson mesh reconstruction |
+| Open Mesh Viewer | `OpenViewer` | Serves mesh, opens browser at `:8080` |
 
-> [!WARNING] "Open Web Viewer" only works locally
-> The button hardcodes `http://localhost:8080`. If Foxglove is running on a different machine from the ROV's computer, this link won't work. Navigate manually to `http://<rov-ip>:8080`.
-
-### Install the extension manually
+> [!WARNING] "Open Web Viewer" hardcodes `localhost:8080` — navigate to `http://<rov-ip>:8080` manually if Foxglove runs on a different host.
 
 ```bash
-# From the workspace root:
 cp src/rov_stereo_foxglove/*.foxe ~/.foxglove-studio/extensions/
-# Restart Foxglove Studio
 ```
 
 ---
@@ -910,7 +913,7 @@ cp src/rov_stereo_foxglove/*.foxe ~/.foxglove-studio/extensions/
   ```bash
   ros2 launch rov_stereo_bringup full_stack.launch.py
   ```
-- [ ] Open Foxglove Studio → connect `ws://localhost:8765` → import layout
+- [ ] RViz opens automatically (set `enable_rviz:=false` for headless runs)
 
 ---
 
@@ -950,11 +953,22 @@ Required before accurate 3D reconstruction. Uses a physical checkerboard (or ChA
 ### Export a 3D mesh
 
 - [ ] Start the full stack and scan the scene (move the ROV around to build the map)
-- [ ] In Foxglove, check the 3D panel — you should see a growing point cloud
-- [ ] Click **Export Mesh (PLY)** in the control panel
+- [ ] In RViz, confirm the `PointCloud2` display shows a growing `/rov/stereo/rtabmap/cloud_map`
+- [ ] Trigger mesh export from the CLI:
+  ```bash
+  ros2 run rov_stereo_tools export_cloud.py --path /tmp/scan.ply
+  # or call the mesh service:
+  ros2 service call /rov/stereo/postproc/export_mesh \
+      rov_stereo_interfaces/srv/ExportMesh "{output_path: '/tmp/scan_mesh.ply', format: 'ply'}"
+  ```
 - [ ] Wait (Poisson reconstruction can take 10–60 seconds for large clouds)
-- [ ] Click **Open Mesh Viewer** to view the result in the browser
+- [ ] Open the mesh viewer:
+  ```bash
+  ros2 service call /rov/stereo/postproc/open_viewer rov_stereo_interfaces/srv/OpenViewer "{}"
+  # then visit http://localhost:8080
+  ```
 - [ ] Exported file is in `~/rov_exports/` with a timestamp name
+- [ ] _Optional:_ launch `foxglove.launch.py` to use the control-panel buttons instead
 
 ---
 

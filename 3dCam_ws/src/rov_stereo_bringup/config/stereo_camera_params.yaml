@@ -3,7 +3,7 @@ stereo_camera:
     device_path: /dev/video0
     frame_width: 2560
     frame_height: 720
-    fps: 30.0
+    fps: 30
     frame_id_left: rov_left_optical_frame
     frame_id_right: rov_right_optical_frame
     # Empty URL → camera_info_manager falls back to

@@ -11,7 +11,6 @@ def generate_launch_description():
     bringup_dir = get_package_share_directory('rov_stereo_bringup')
 
     imu_mode = LaunchConfiguration('imu_mode')
-
     base_yaml = os.path.join(bringup_dir, 'config', 'rtabmap_base.yaml')
     imu_overlay = PythonExpression([
         "'", os.path.join(bringup_dir, 'config', 'rtabmap_imu_on.yaml'),
